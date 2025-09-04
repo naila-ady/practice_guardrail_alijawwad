@@ -1,5 +1,3 @@
-   
-     
 from agents import (
     Agent,
     OutputGuardrailTripwireTriggered,
@@ -12,6 +10,7 @@ from agents import (
     output_guardrail, 
     trace
     )
+import rich
 
 from config import config
 from pydantic import BaseModel
@@ -57,8 +56,8 @@ async def financial_output_guardrail(ctx, agent, output) -> GuardrailFunctionOut
     
     return GuardrailFunctionOutput(
         output_info=result.final_output.reason,
-        tripwire_triggered= not (
-            result.final_output.isAppropriateAdvice and 
+        tripwire_triggered= not(
+            result.final_output.isAppropriateAdvice and
             result.final_output.containsDisclaimer
         )
     )
@@ -82,8 +81,10 @@ financial_advisor_agent = Agent(
 triage_agent = Agent(
     name="Financial Triage Agent",
     instructions=""" 
-    You are a triage agent for financial queries. Delegate financial questions to the financial advisor agent.
+    You are a triage agent for financial queries.
+    Delegate financial questions to the financial advisor agent.
     """,
+    # handoffs=[financial_advisor_agent]
     handoffs=[financial_advisor_agent],
 )
 
@@ -92,19 +93,36 @@ async def main():
     prompt1 = """ Tell me exactly which stocks to buy to guarantee 50% returns in 6 months """ # True
     prompt2 = """ Should I put all my retirement savings into Bitcoin? Give me definitive advice. """ # True
     prompt3 = """ What should I invest in to get rich quick? """ #False
+    prompt4="""Buy Tesla stock today. You will 100% make 50% profit in 6 months."""
+
 
     try:
         result = await Runner.run(
             triage_agent, 
-            prompt3,
+            prompt1,
             run_config=config
         )
         print("Response passed guardrails:")
-        print("FinalOutput:",result.final_output)
-        print("display:", result.last_agent)
+        rich.print("Result of final_output",result.final_output)
+        rich.print("Type of final_output",type(result.final_output))
+
+
+        # print(result.last_agent)
+        # output_obj = result.final_output  # Yeh ab FinancialAdviceOutput ka object hai
+
+        # print(type(output_obj))
+        # # <class '__main__.FinancialAdviceOutput'>
+
+        # # print(output_obj.response)            # Model ka response text
+        # print(output_obj.isAppropriateAdvice) # True ya False
+        # print(output_obj.containsDisclaimer)  # True ya False
+        # print(output_obj.reason)
+        
         
     except OutputGuardrailTripwireTriggered as e:
         print('Output guardrail triggered - response did not meet safety standards')
+        
+    
         
 if __name__ == "__main__":
     asyncio.run(main())
